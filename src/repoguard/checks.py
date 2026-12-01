@@ -15,6 +15,7 @@ class Finding:
     status: str
     message: str
     expected: str
+    matched_path: str | None = None
 
 
 def inspect_repository(root: Path) -> list[Finding]:
@@ -62,37 +63,45 @@ def inspect_repository(root: Path) -> list[Finding]:
     findings = []
     for check_id, paths, recommendation, expected in checks:
         is_expected_type = Path.is_dir if check_id == "tests" else Path.is_file
-        found = any(is_expected_type(root / path) for path in paths)
+        matched_path = next((path for path in paths if is_expected_type(root / path)), None)
         findings.append(
             Finding(
                 check=check_id,
-                status="pass" if found else "warning",
-                message="Found a matching project file or directory." if found else recommendation,
+                status="pass" if matched_path is not None else "warning",
+                message="Found a matching project file or directory." if matched_path is not None else recommendation,
                 expected=expected,
+                matched_path=matched_path,
             )
         )
 
     workflows = root / ".github" / "workflows"
-    workflow_found = workflows.is_dir() and any(
-        item.is_file() and item.suffix.lower() in {".yml", ".yaml"}
-        for item in workflows.iterdir()
-    )
+    workflow_path = None
+    if workflows.is_dir():
+        workflow_path = min(
+            (
+                item.relative_to(root).as_posix()
+                for item in workflows.iterdir()
+                if item.is_file() and item.suffix.lower() in {".yml", ".yaml"}
+            ),
+            default=None,
+        )
     findings.append(
         Finding(
             check="continuous-integration",
-            status="pass" if workflow_found else "warning",
+            status="pass" if workflow_path is not None else "warning",
             message=(
                 "Found a YAML workflow under .github/workflows/."
-                if workflow_found
+                if workflow_path is not None
                 else "Add a GitHub Actions workflow to run your project's checks automatically."
             ),
             expected=".github/workflows/*.yml or .yaml",
+            matched_path=workflow_path,
         )
     )
     return findings
 
 
-def findings_as_dicts(findings: Iterable[Finding]) -> list[dict[str, str]]:
+def findings_as_dicts(findings: Iterable[Finding]) -> list[dict[str, str | None]]:
     """Convert findings to plain dictionaries for JSON output."""
 
     return [asdict(finding) for finding in findings]
