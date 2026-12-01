@@ -47,7 +47,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         print(f"RepoGuard checklist: {root}")
         for finding in findings:
-            print(f"[{finding.status.upper():7}] {finding.check}: {finding.message}")
+            detail = finding.message
+            if finding.matched_path is not None:
+                detail = f"Found {finding.matched_path!r}."
+            print(f"[{finding.status.upper():7}] {finding.check}: {detail}")
         passed = sum(finding.status == "pass" for finding in findings)
         print(f"\n{passed}/{len(findings)} checklist items found.")
         print("This checks file presence only; it is not a security audit.")

@@ -30,6 +30,9 @@ Check a different project and print machine-readable JSON:
 repoguard ./path/to/project --format json
 ```
 
+Passing checks show the matching path relative to the inspected directory.
+In JSON, the `matched_path` field is `null` when the check finds no match.
+
 By default, missing items are warnings and the command exits successfully. Use strict mode in a script if you want any warning to produce exit code `1`:
 
 ```bash
